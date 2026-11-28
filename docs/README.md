@@ -15,6 +15,7 @@
 | [Desarrollo](desarrollo.md) | Extensión de las capas |
 | [Integración cliente](integracion-cliente.md) | URLs, CORS y contratos para Angular |
 | [Identidad](identidad.md) | Registro, login, Google y acceso protegido |
+| [Perfil y cuenta US-04/05](perfil-cuenta.md) | Edición, correo verificado y eliminación durable con política de datos |
 | [Estado Sprint 1](sprint-1.md) | Implementación US-01/02/03 y pendientes externos |
 | [Estado Sprint 0](sprint-0.md) | Evidencias y límites de aceptación |
 

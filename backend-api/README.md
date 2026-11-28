@@ -6,4 +6,4 @@ Desde la raíz: `./mvnw -pl backend-api clean verify`. JAR: `java -jar backend-a
 
 Dockerfile requiere contexto raíz: `docker build -f backend-api/Dockerfile -t backend-api:local .`. La imagen usa HTTP 8080; ver [Dokploy](../docs/dokploy.md) para configuración productiva.
 
-Posee salas/membresías y jobs de eliminación; publica configuración ICE autenticada. No escribe mensajes salvo su limpieza al borrar una sala. Ver [contratos de colaboración](../docs/salas-chat.md).
+Posee perfiles, usernames, salas/membresías y jobs de eliminación; publica configuración ICE autenticada. Escribe mensajes solo para su limpieza al borrar una sala o cuenta. Ver [contratos de colaboración](../docs/salas-chat.md) y [US-04/05: edición, correo y baja recuperable](../docs/perfil-cuenta.md).

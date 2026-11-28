@@ -28,7 +28,9 @@ ArchUnit verifica clases reales: entrada sin dependencia directa de casos de uso
 
 `ReadSession`, `CompleteProfile`, `GetMyProfile` y `Logout` son puertos de entrada implementados por casos de uso puros. `ProfileRepository` y `SessionGateway` son puertos de salida. La transacción Firestore y Firebase Auth permanecen en infraestructura; el dominio define perfiles, normalización y política de correo.
 
-Quarkus Security extrae Bearer y ejecuta la validación Firebase en workers mediante un IdentityProvider. Las rutas privadas requieren rol derivado de estado COMPLETE en servidor; las excepciones para bootstrap/finalización/logout solo exigen sesión. El controlador nunca acepta uid o email del formulario. La lectura de sesión no escribe documentos; la finalización crea perfil y reserva atómicamente.
+US-04/05 añade ManageAccount como puerto de entrada, AccountData y AccountIdentity como salidas y ManageAccountUseCase sin frameworks. Los adaptadores reservan usernames transaccionalmente, consultan el correo canónico de Auth y registran trabajos durables de eliminación. AccountDeletionWorker es infraestructura de ciclo de vida, paginación y reintentos; sigue la [política explícita de privacidad](perfil-cuenta.md). El frontend usa stores, puertos de servicios y adaptadores, con formularios y diálogos sobre los átomos/moléculas existentes.
+
+Quarkus Security extrae Bearer y ejecuta la validación Firebase en workers mediante un IdentityProvider. Las rutas privadas requieren rol derivado de estado COMPLETE en servidor; las excepciones para bootstrap/finalización/logout solo exigen sesión. El controlador nunca acepta uid ni correo como identidad del formulario; /me/email/check recibe exclusivamente un candidato para comprobar disponibilidad. La lectura de sesión no escribe documentos; la finalización crea perfil y reserva atómicamente.
 
 ## Colaboración: contextos separados
 

@@ -32,6 +32,10 @@ public class FirestoreRooms implements RoomRepository {
             .runTransaction(
                 tx -> {
                   var ref = collection().document(room.id());
+                  var owner = tx.get(firebase.firestore().collection("users").document(room.ownerUid())).get();
+                  if (!owner.exists() || !"COMPLETE".equals(owner.getString("status")))
+                    throw new com.example.api.domain.exception.IdentityException(
+                        com.example.api.domain.exception.IdentityException.Kind.ACCOUNT_UNAVAILABLE, "Cuenta no disponible");
                   tx.create(ref, data(room));
                   tx.create(
                       ref.collection("members").document(room.ownerUid()),
@@ -66,6 +70,10 @@ public class FirestoreRooms implements RoomRepository {
                   room.active();
                   var member = ref.collection("members").document(uid);
                   var old = tx.get(member).get();
+                  var profile = tx.get(firebase.firestore().collection("users").document(uid)).get();
+                  if (!profile.exists() || !"COMPLETE".equals(profile.getString("status")))
+                    throw new com.example.api.domain.exception.IdentityException(
+                        com.example.api.domain.exception.IdentityException.Kind.ACCOUNT_UNAVAILABLE, "Cuenta no disponible");
                   if (!old.exists())
                     tx.create(
                         member,

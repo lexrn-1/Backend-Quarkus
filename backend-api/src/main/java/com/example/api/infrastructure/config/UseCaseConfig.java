@@ -10,6 +10,12 @@ import java.util.*;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 public class UseCaseConfig {
+  @Produces @Dependent
+  ManageAccount manageAccount(AccountData data, AccountIdentity identity,
+      @ConfigProperty(name = "app.identity.allowed-email-domains") Optional<String> domains) {
+    return new ManageAccountUseCase(data, identity,
+        new EmailPolicy(new HashSet<>(Arrays.asList(domains.orElse("").split(",")))));
+  }
   @Produces
   @Dependent
   Rooms rooms(RoomRepository repository) {

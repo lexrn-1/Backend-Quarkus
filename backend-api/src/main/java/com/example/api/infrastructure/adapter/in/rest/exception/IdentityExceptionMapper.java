@@ -9,7 +9,7 @@ public class IdentityExceptionMapper implements ExceptionMapper<IdentityExceptio
         int status = switch(e.kind()) {
             case INVALID_PROFILE -> 400;
             case UNAUTHORIZED -> 401;
-            case USERNAME_TAKEN, PROFILE_ALREADY_COMPLETE -> 409;
+            case USERNAME_TAKEN, EMAIL_TAKEN, PROFILE_ALREADY_COMPLETE -> 409;
             default -> 403;
         };
         var response = Response.status(status).type(MediaType.APPLICATION_JSON_TYPE).header("Cache-Control","no-store")
