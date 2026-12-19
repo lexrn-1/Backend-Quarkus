@@ -30,15 +30,21 @@ jobs:
         working-directory: tests/integration
       - run: npm run verify
         working-directory: tests/integration
+      - name: Probar espera del smoke
+        run: node --test tests/containers/smoke.test.mjs
       - run: docker compose --profile emulators config --quiet
       - run: docker compose --profile emulators up --build --wait --wait-timeout 240
       - name: Smoke de contenedores
         shell: bash
+        run: bash tests/containers/smoke.sh
+      - name: Guardar diagnóstico de contenedores
+        if: failure()
         run: |
-          curl --fail http://127.0.0.1:8080/q/health/ready
-          curl --fail http://127.0.0.1:8081/q/health/ready
-          curl --fail http://127.0.0.1:8080/q/openapi
-          curl --fail http://127.0.0.1:8081/q/swagger-ui/
+          docker compose --profile emulators ps --all > container-ps.log 2>&1 || true
+          docker compose --profile emulators logs --no-color --timestamps > container-diagnostics.log 2>&1 || true
+          for container in $(docker compose --profile emulators ps --all --quiet); do
+            docker inspect --format '{{.Name}} {{json .State.Health}}' "$container" >> container-health.log 2>&1 || true
+          done
       - name: Cerrar contenedores
         if: always()
         run: docker compose --profile emulators down
@@ -49,6 +55,9 @@ jobs:
           path: |
             **/target/surefire-reports/
             **/target/integration-*.log
+            container-ps.log
+            container-diagnostics.log
+            container-health.log
   images:
     needs: verify
     runs-on: ubuntu-latest

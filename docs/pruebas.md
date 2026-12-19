@@ -1,5 +1,13 @@
 # QA Sprint 0
 
+## Smoke de contenedores en CI
+
+Los healthchecks de los backends comprueban liveness para no consultar Firebase constantemente. `compose up --wait` también espera al healthcheck del contenedor de emuladores, que prueba Auth y Firestore mediante Node disponible en la imagen. El smoke posterior espera hasta 180 segundos en total a readiness de ambos servicios y valida OpenAPI y Swagger en los dos. Un 503 inicial se reintenta; un fallo persistente conserva el código/cuerpo y hace fallar el job.
+
+Ejecutar `node --test tests/containers/smoke.test.mjs` para comprobar arranque tardío, dependencia que nunca está lista y endpoints técnicos ausentes. Con contenedores arriba: `bash tests/containers/smoke.sh`. Admite `SMOKE_TIMEOUT_SECONDS`, `SMOKE_API_URL` y `SMOKE_REALTIME_URL` para pruebas locales. Los valores predeterminados son localhost 8080/8081; no requieren tokens ni credenciales reales.
+
+Ante un fallo, el workflow recoge `container-ps.log`, `container-diagnostics.log` y `container-health.log` antes de ejecutar down y los adjunta a diagnostics. El inspect se limita al estado de salud, sin volcar variables de entorno. La corrección del 19-12-2026 pasó tres pruebas del script, actionlint, validación Compose y el smoke con ambos JAR/emuladores locales. La construcción y ejecución Docker completa quedó pendiente porque este equipo no permite acceder al daemon.
+
 ## Maven
 
 `./mvnw clean verify`: pruebas unitarias de lectura demo (éxito, ausencia, dependencia fallida) y ArchUnit sobre código real. No mide cobertura artificial ni prueba negocio futuro.
