@@ -12,6 +12,8 @@ public interface CollaborationRepository {
   record Page(List<Message> items, String nextCursor) {}
 
   Access access(String uid, String roomId);
+  AutoCloseable watchAccess(String uid, String roomId);
+  Access liveAccess(String uid, String roomId);
 
   Message persist(String uid, String roomId, String clientId, String text);
 

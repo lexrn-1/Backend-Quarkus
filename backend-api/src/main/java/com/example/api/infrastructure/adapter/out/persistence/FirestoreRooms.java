@@ -20,6 +20,7 @@ import org.jboss.logging.Logger;
 public class FirestoreRooms implements RoomRepository {
   private static final Logger LOG = Logger.getLogger(FirestoreRooms.class);
   @Inject FirebaseProvider firebase;
+  @Inject com.example.api.infrastructure.config.RoomDeletionWorker deletionWorker;
 
   private CollectionReference collection() {
     return firebase.firestore().collection("rooms");
@@ -89,7 +90,7 @@ public class FirestoreRooms implements RoomRepository {
   }
 
   public Room update(String id, UnaryOperator<Room> action, boolean deletion) {
-    return await(
+    var result = await(
         firebase
             .firestore()
             .runTransaction(
@@ -109,6 +110,8 @@ public class FirestoreRooms implements RoomRepository {
                             FieldValue.serverTimestamp()));
                   return changed;
                 }));
+    if (deletion) deletionWorker.wake();
+    return result;
   }
 
   public Page list(String uid, boolean memberScope, int limit, String cursor) {

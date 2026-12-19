@@ -12,5 +12,5 @@ COPY --from=build --chown=10001:10001 /src/backend-realtime/target/quarkus-app/ 
 USER 10001
 ENV HTTP_PORT=8080
 EXPOSE 8080 9092
-HEALTHCHECK --interval=15s --timeout=5s --start-period=60s --retries=3 CMD curl -fsS "http://127.0.0.1:${HTTP_PORT}/q/health/ready" || exit 1
+HEALTHCHECK --interval=15s --timeout=5s --start-period=60s --retries=3 CMD curl -fsS "http://127.0.0.1:${HTTP_PORT}/q/health/live" || exit 1
 ENTRYPOINT ["java", "-jar", "/app/quarkus-run.jar"]

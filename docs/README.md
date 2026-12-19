@@ -8,6 +8,8 @@
 | [Arquitectura](arquitectura.md) | Capas y flujo implementado |
 | [Microservicios](microservicios.md) | Configuración, límites y versiones |
 | [Firebase](firebase.md) | Credenciales, emuladores, modelo y reglas |
+| [Consumo Firebase](consumo-firebase.md) | Auditoría de lecturas, estimaciones, reducción de polling y verificación de cuota |
+| [Autorización realtime](autorizacion-realtime.md) | Listeners compartidos, seguridad y eliminación de lecturas periódicas por conexión |
 | [Contratos](contratos.md) | REST/eventos actuales y futuros |
 | [Pruebas](pruebas.md) | QA local y pendientes de integración pública |
 | [Latencia y recuperación de medios](latencia-media.md) | Historial por socket, lecturas batch, recuperación WebRTC y diagnóstico de TURN |

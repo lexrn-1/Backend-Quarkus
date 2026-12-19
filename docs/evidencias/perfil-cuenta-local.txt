@@ -1,0 +1,45 @@
+US-04 / US-05 — Evidencia local, 28-11-2026, America/Bogota
+
+PASS ./mvnw -B -ntp verify: API 20 + realtime 8 = 28 pruebas; sin fallos.
+  Incluye reglas de arquitectura sobre clases reales, aislamiento del core,
+  delegación de uid confiable, política institucional y sincronización desde Auth.
+PASS Angular npm run test:ci: 118 pruebas.
+  Incluye mapper de perfil/avatar y PATCH sin campos de identidad; colisión de
+  correo no invoca el SDK ni envía contraseña al backend; DELETE asíncrono.
+PASS npm run build y npm run build:integration.
+PASS emulators:exec + node check.mjs: suite completa de integración.
+  - Edición persistida, createdAt conservado, cambio de mayúsculas sin duplicar reserva.
+  - Username ocupado: 409 y datos guardados sin modificar.
+  - Dos ediciones concurrentes por el mismo username: un 200 y un 409.
+  - Se libera el username anterior; uid/email extra en PATCH rechazados con 400.
+  - Correo ocupado: 409; disponible: 204; sync toma email canónico de Firebase.
+  - DELETE 202 bloquea operaciones y registra trabajo antes de responder.
+  - Reinicio de backend con trabajo RUNNING y lease vencida: retoma la limpieza.
+  - Más de 200 mensajes: completa varios lotes antes de borrar la sala propia.
+  - Borra membresía y mensajes propios en sala ajena; conserva sala y mensajes ajenos.
+  - Desaparecen Auth, perfil y job; el username vuelve a poder reservarse.
+  - Conserva pruebas anteriores de identidad, salas/chat, permisos y revocación.
+PASS Playwright profile.spec.ts --trace=off: 2 passed (18.5s).
+  - Mi Perfil: Cancelar descarta cambios, colisión visible de username,
+    edición de nombre/username/avatar persistente tras recarga y anuncio de éxito.
+  - Correo: colisión visible; contraseña incorrecta rechazada; reautenticación,
+    envío/aplicación del enlace OOB del emulador; login con correo nuevo y Firestore
+    sincronizado al valor canónico.
+  - Baja: Cancelar/Esc sin borrado, foco devuelto al botón; confirmar redirige
+    a Login y termina la eliminación del perfil.
+  Un primer intento falló por usar un selector de texto exacto sobre el label del
+  avatar. Se seleccionó el radio por su nombre accesible y se repitieron ambos casos.
+PASS git diff --check en ambos repositorios.
+
+Herramientas: Quarkus 3.40.1, Java 21, emuladores Firebase, Angular 17,
+Chromium instalado 159 (CHROME_BIN/E2E_CHROMIUM explícitos).
+No se ejecutaron pruebas contra cuentas ni datos reales.
+
+LÍMITES
+202 confirma bloqueo y solicitud durable; no significa borrado físico inmediato.
+La duración de limpieza depende de número de salas/datos y disponibilidad de Firebase.
+No se publicó backend-api, frontend ni imágenes ni se alteraron Dokploy/Vercel.
+Pendiente externo: IAM de consulta/borrado Auth en producción, entrega real del correo,
+popup Google real y verificación de endpoints desde el cliente publicado.
+
+Contratos/política: ../perfil-cuenta.md. Cliente: frontln/docs/PROFILE.md.

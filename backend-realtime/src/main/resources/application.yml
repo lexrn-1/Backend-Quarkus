@@ -17,6 +17,7 @@ quarkus:
     always-include: true
 app:
   firebase:
+    readiness-cache-seconds: ${APP_FIREBASE_READINESS_CACHE_SECONDS:60}
     project-id: ${GOOGLE_CLOUD_PROJECT:demo-app-meet}
     emulator-enabled: false
   demo:

@@ -3,6 +3,8 @@ package com.example.realtime.infrastructure.adapter.out.persistence;
 import com.example.realtime.application.port.out.CollaborationRepository;
 import com.example.realtime.domain.collaboration.*;
 import com.example.realtime.infrastructure.config.FirebaseProvider;
+import com.example.realtime.infrastructure.config.DocumentSubscriptions;
+import com.example.realtime.infrastructure.config.SharedSubscriptions;
 import com.google.api.core.ApiFuture;
 import com.google.cloud.Timestamp;
 import com.google.cloud.firestore.*;
@@ -20,6 +22,48 @@ import java.util.function.Consumer;
 public class FirestoreCollaboration implements CollaborationRepository {
   private static final org.jboss.logging.Logger LOG = org.jboss.logging.Logger.getLogger(FirestoreCollaboration.class);
   @Inject FirebaseProvider firebase;
+  @Inject DocumentSubscriptions documents;
+  private record AccessKey(String uid,String room) {}
+  private static final class AccessWatch {
+    final List<SharedSubscriptions<String,DocumentSnapshot>.Lease> leases;
+    int references;
+    AccessWatch(List<SharedSubscriptions<String,DocumentSnapshot>.Lease> leases) { this.leases=leases; }
+  }
+  private final Map<AccessKey,AccessWatch> watching=new HashMap<>();
+
+  public AutoCloseable watchAccess(String uid,String id) {
+    var key=new AccessKey(uid,id);
+    AccessWatch watch;
+    synchronized (watching) {
+      watch=watching.get(key);
+      if (watch==null) {
+        var leases=new ArrayList<SharedSubscriptions<String,DocumentSnapshot>.Lease>();
+        try {
+          for (var path:List.of("rooms/"+id,"rooms/"+id+"/members/"+uid,"users/"+uid)) leases.add(documents.acquire(path));
+        } catch (RuntimeException e) { leases.forEach(SharedSubscriptions.Lease::close); throw e; }
+        watch=new AccessWatch(leases); watching.put(key,watch);
+      }
+      watch.references++;
+    }
+    var retained=watch;
+    var closed=new java.util.concurrent.atomic.AtomicBoolean();
+    AutoCloseable release=()->{
+      if (!closed.compareAndSet(false,true)) return;
+      synchronized (watching) {
+        if (--retained.references==0) { watching.remove(key,retained); retained.leases.forEach(SharedSubscriptions.Lease::close); }
+      }
+    };
+    try { liveAccess(uid,id); return release; }
+    catch (RuntimeException e) { try { release.close(); } catch (Exception ignored) {} throw e; }
+  }
+
+  public Access liveAccess(String uid,String id) {
+    AccessWatch watch;
+    synchronized (watching) { watch=watching.get(new AccessKey(uid,id)); }
+    if (watch==null) throw problem("FORBIDDEN","Debes entrar a la sala");
+    try { return access(uid,id,watch.leases.stream().map(SharedSubscriptions.Lease::current).toList()); }
+    catch (IllegalStateException e) { throw problem("DEPENDENCY_UNAVAILABLE","Autorización no disponible"); }
+  }
 
   private DocumentReference room(String id) {
     return firebase.firestore().collection("rooms").document(id);
@@ -29,6 +73,10 @@ public class FirestoreCollaboration implements CollaborationRepository {
     var documents = await(firebase.firestore().getAll(
         room(id), room(id).collection("members").document(uid),
         firebase.firestore().collection("users").document(uid)));
+    return access(uid,id,documents);
+  }
+
+  private Access access(String uid,String id,List<DocumentSnapshot> documents) {
     var room = documents.get(0);
     if (!room.exists()) throw problem("ROOM_NOT_FOUND", "Sala no encontrada");
     if (!"ACTIVE".equals(room.getString("status")))
@@ -137,9 +185,7 @@ public class FirestoreCollaboration implements CollaborationRepository {
   }
 
   public AutoCloseable observe(String id, Consumer<RoomChange> listener) {
-    var registration =
-        room(id)
-            .addSnapshotListener(
+    return documents.acquire("rooms/"+id,
                 (snapshot, error) -> {
                   if (error != null) {
                     listener.accept(new RoomChange("", false, false));
@@ -153,7 +199,6 @@ public class FirestoreCollaboration implements CollaborationRepository {
                               && "ACTIVE".equals(snapshot.getString("status")),
                           true));
                 });
-    return registration::remove;
   }
 
   private Message.Sender sender(String uid, DocumentSnapshot user) {

@@ -15,6 +15,7 @@ import java.util.concurrent.TimeUnit;
 public class FirestoreAccountData implements AccountData {
   @Inject FirebaseProvider firebase;
   @Inject FirestoreProfiles profiles;
+  @Inject com.example.api.infrastructure.config.AccountDeletionWorker deletionWorker;
   public void checkEmail(String uid, String email) {
     var matches = await(firebase.firestore().collection("users").whereEqualTo("email", email).limit(2).get());
     if (matches.getDocuments().stream().anyMatch(doc -> !uid.equals(doc.getId())))
@@ -71,6 +72,7 @@ public class FirestoreAccountData implements AccountData {
           "username", doc.getString("usernameNormalized"), "createdAt", FieldValue.serverTimestamp()));
       return true;
     }));
+    deletionWorker.wake();
   }
 
   private void complete(DocumentSnapshot doc) {

@@ -1,5 +1,7 @@
 # Contratos implementados y propuestos
 
+US-04/05 añade PATCH /me, DELETE /me (202, limpieza asíncrona), POST /me/email/check y POST /me/email/sync en /api/v1. Ver [contratos, política de eliminación y cliente](perfil-cuenta.md).
+
 ## Implementado: API
 
 `GET /api/v1/demo` es público, sin escritura ni autenticación. Respuesta 200: `{"message":"Hola desde Firestore"}`. Errores JSON:

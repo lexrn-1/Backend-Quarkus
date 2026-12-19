@@ -8,4 +8,6 @@ public interface TokenVerifier {
   Identity verifySession(String token);
 
   boolean active(Identity identity);
+  /** Retain live authorization state for an authenticated socket; release on disconnect. */
+  AutoCloseable watch(Identity identity);
 }

@@ -1,0 +1,30 @@
+Fecha: 21-11-2026 (America/Bogota)
+Alcance: cambios locales backend-realtime y frontend; sin publicación remota.
+
+PASS ./mvnw -B -ntp verify: 18 API + 8 realtime, sin fallos.
+PASS ./mvnw -B -ntp -pl backend-realtime verify tras agrupar lecturas de la
+  transacción de envío: 8 pruebas, sin fallos, empaquetado Quarkus exitoso.
+PASS npm run test:ci: 114 pruebas Angular.
+  Incluye historial directo por socket en sala conectada, fallback REST 404,
+  rechazo de 401/403/503 sin bypass, recuperación WebRTC limitada, cierre tardío,
+  cancelación por salida y nuevo intento de configuración ICE tras un 503.
+PASS npm run build y npm run build:integration.
+PASS integración Node check.mjs con Auth/Firestore emulados:
+  lectura batch de acceso; persistencia transaccional, idempotencia, historial
+  REST/socket, aislamiento, revocación, permisos, paginación y cierre de procesos.
+PASS Playwright completo con emuladores: 4 passed (1.3m).
+  Historial/socket; chat; audio tardío por RTP; mute/unmute; reconexión;
+  polling sin WebSocket; seis participantes y cinco vídeos remotos por navegador;
+  pantalla/restauración; permisos; salida; borrado y navegación protegida.
+  Se usó E2E_CHROMIUM con Chromium ya instalado y --trace=off en la ejecución final.
+  Intentos previos: faltaba headless_shell; luego un selector de aviso de permisos
+  coincidió con dos zonas. Se seleccionó Chromium disponible y se acotó el
+  selector al panel de cámara/micrófono antes de repetir los cuatro escenarios.
+PASS git diff --check en ambos repositorios.
+
+Las pruebas usan medios ficticios y proyecto demo-app-meet; no usuarios reales.
+No se midió la latencia del despliegue público ni se probó TURN/relay entre redes.
+El usuario confirma variables TURN configuradas en Dokploy; la conectividad del
+relay y el par ICE seleccionado siguen pendientes de evidencia en producción.
+No se publicaron commits, imágenes, frontend ni cambios en Dokploy.
+Guía: ../latencia-media.md.

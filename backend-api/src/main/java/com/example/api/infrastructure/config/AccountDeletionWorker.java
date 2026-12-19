@@ -16,7 +16,12 @@ import java.util.concurrent.*;
 public class AccountDeletionWorker {
   @Inject FirebaseProvider firebase;
   private ScheduledExecutorService executor;
+  @org.eclipse.microprofile.config.inject.ConfigProperty(name="app.jobs.idle-max-seconds", defaultValue="300")
+  long idleMaxSeconds;
+  private IdlePollBudget budget;
+  public void wake() { if (budget != null) budget.wake(); }
   void start(@Observes StartupEvent event) {
+    budget = new IdlePollBudget(idleMaxSeconds);
     executor = Executors.newSingleThreadScheduledExecutor(r -> {
       var t = new Thread(r, "account-deletion-worker"); t.setDaemon(true); return t;
     });
@@ -30,10 +35,14 @@ public class AccountDeletionWorker {
     }
   }
   private void run() {
+    var ticket = budget.begin(System.nanoTime());
+    if (ticket.isEmpty()) return;
+    boolean busy = false;
     try {
       var db = firebase.firestore();
-      for (var job : db.collection("accountDeletionJobs")
-          .whereIn("status", List.of("PENDING", "RUNNING")).limit(10).get().get(5, TimeUnit.SECONDS).getDocuments()) {
+      var jobs = db.collection("accountDeletionJobs")
+          .whereIn("status", List.of("PENDING", "RUNNING")).limit(10).get().get(5, TimeUnit.SECONDS).getDocuments();
+      for (var job : jobs) {
         var ref = job.getReference();
         boolean claimed = db.runTransaction(tx -> {
           var current = tx.get(ref).get();
@@ -46,7 +55,7 @@ public class AccountDeletionWorker {
           return true;
         }).get(5, TimeUnit.SECONDS);
         if (!claimed) continue;
-        try { step(ref); }
+        try { step(ref); busy = true; }
         catch (Exception e) {
           org.jboss.logging.Logger.getLogger(getClass()).error("Account deletion step failed; durable job retained", e);
         } finally {
@@ -55,6 +64,7 @@ public class AccountDeletionWorker {
         }
       }
     } catch (Exception e) { if (e instanceof InterruptedException) Thread.currentThread().interrupt(); }
+    finally { budget.completed(ticket.getAsLong(), busy, System.nanoTime()); }
   }
   private void step(DocumentReference ref) throws Exception {
     var db = firebase.firestore();

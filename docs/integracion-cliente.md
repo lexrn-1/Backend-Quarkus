@@ -1,5 +1,7 @@
 # Contratos para el frontend
 
+Mi Perfil y Configuración están conectados para US-04/05: [edición, correo y eliminación de cuenta](perfil-cuenta.md). PATCH /api/v1/me guarda datos personales; DELETE /api/v1/me acepta la baja con 202, bloquea la cuenta y continúa su limpieza. El correo se verifica con Firebase SDK y se sincroniza mediante POST /api/v1/me/email/sync al iniciar sesión o abrir el perfil.
+
 Frontend publicado: `https://frontln.vercel.app`. Orígenes CORS predeterminados en REST y Socket.IO:
 
 - `https://frontln.vercel.app`

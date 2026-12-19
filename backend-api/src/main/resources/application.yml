@@ -28,6 +28,8 @@ quarkus:
   swagger-ui:
     always-include: true
 app:
+  jobs:
+    idle-max-seconds: ${APP_JOB_IDLE_MAX_SECONDS:300}
   ice:
     stun: ${STUN_URL:stun:stun.l.google.com:19302}
     turn-host: ${TURN_HOST:free.expressturn.com}
@@ -37,6 +39,7 @@ app:
   identity:
     allowed-email-domains: ${APP_ALLOWED_EMAIL_DOMAINS:}
   firebase:
+    readiness-cache-seconds: ${APP_FIREBASE_READINESS_CACHE_SECONDS:60}
     project-id: ${GOOGLE_CLOUD_PROJECT:demo-app-meet}
     emulator-enabled: false
   demo:

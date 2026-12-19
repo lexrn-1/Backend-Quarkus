@@ -11,6 +11,7 @@ public final class CollaborationUseCases implements Collaboration {
   private final Map<String, LiveRoom> rooms = new HashMap<>();
   private final Map<String, String> subscriptions = new HashMap<>();
   private final Map<String, AutoCloseable> observers = new HashMap<>();
+  private final Map<String, AutoCloseable> accessObservers = new HashMap<>();
 
   public CollaborationUseCases(CollaborationRepository repository, ConnectionEvents events) {
     this.repository = repository;
@@ -20,6 +21,9 @@ public final class CollaborationUseCases implements Collaboration {
   public Map<String, Object> join(String connection, String uid, String id) {
     id = Message.roomId(id);
     var access = repository.access(uid, id);
+    var watch = repository.watchAccess(uid,id);
+    boolean retained = false;
+    try {
     synchronized (this) {
       String old = subscriptions.get(connection);
       if (old != null && !old.equals(id)) leave(connection);
@@ -35,6 +39,8 @@ public final class CollaborationUseCases implements Collaboration {
               false,
               false));
       subscriptions.put(connection, id);
+      close(accessObservers.put(connection,watch));
+      retained = true;
       var snapshot =
           Map.<String, Object>of(
               "roomId",
@@ -56,13 +62,17 @@ public final class CollaborationUseCases implements Collaboration {
             room, "participant:joined", Map.of("participant", room.get(connection)), connection);
       if (!observers.containsKey(id)) {
         String watched = id;
-        observers.put(id, repository.observe(id, change -> changed(watched, change)));
+        var observer=repository.observe(id, change -> changed(watched, change));
+        if (rooms.containsKey(id)) observers.put(id,observer);
+        else close(observer);
       }
       return snapshot;
     }
+    } finally { if (!retained) close(watch); }
   }
 
   public synchronized void leave(String connection) {
+    close(accessObservers.remove(connection));
     String id = subscriptions.remove(connection);
     if (id == null) return;
     var room = rooms.get(id);
@@ -104,7 +114,7 @@ public final class CollaborationUseCases implements Collaboration {
   public void media(
       String connection, String uid, String rawId, boolean mic, boolean cam, boolean screen) {
     String id = Message.roomId(rawId);
-    repository.access(uid, id);
+    repository.liveAccess(uid, id);
     synchronized (this) {
       var room = require(connection, uid, id);
       room.media(connection, mic, cam, screen);
@@ -115,7 +125,7 @@ public final class CollaborationUseCases implements Collaboration {
   public void signal(
       String connection, String uid, String rawId, String to, Map<String, Object> signal) {
     String id = Message.roomId(rawId);
-    repository.access(uid, id);
+    repository.liveAccess(uid, id);
     if (signal == null || signal.isEmpty() || signal.toString().length() > 65536)
       throw new CollaborationProblem("INVALID_SIGNAL", "Señal inválida");
     String targetUid;
@@ -126,7 +136,7 @@ public final class CollaborationUseCases implements Collaboration {
         throw new CollaborationProblem("FORBIDDEN", "Destino fuera de la sala");
       targetUid = target.uid();
     }
-    repository.access(targetUid, id);
+    repository.liveAccess(targetUid, id);
     synchronized (this) {
       var room = require(connection, uid, id);
       if (room.get(to) == null) throw new CollaborationProblem("FORBIDDEN", "Destino desconectado");
@@ -154,7 +164,10 @@ public final class CollaborationUseCases implements Collaboration {
     }
     if (!change.active()) {
       broadcast(room, "room:deleted", Map.of("roomId", id), null);
-      for (var p : room.snapshot()) subscriptions.remove(p.connectionId());
+      for (var p : room.snapshot()) {
+        subscriptions.remove(p.connectionId());
+        close(accessObservers.remove(p.connectionId()));
+      }
       rooms.remove(id);
       var observer = observers.remove(id);
       if (observer != null)
@@ -184,10 +197,12 @@ public final class CollaborationUseCases implements Collaboration {
     synchronized (this) {
       id = subscriptions.get(connection);
     }
-    if (id != null) repository.access(uid, id);
+    if (id != null) repository.liveAccess(uid, id);
   }
 
   public synchronized void close() {
+    accessObservers.values().forEach(CollaborationUseCases::close);
+    accessObservers.clear();
     for (var observer : observers.values())
       try {
         observer.close();
@@ -196,5 +211,8 @@ public final class CollaborationUseCases implements Collaboration {
     observers.clear();
     rooms.clear();
     subscriptions.clear();
+  }
+  private static void close(AutoCloseable resource) {
+    if (resource!=null) try { resource.close(); } catch (Exception ignored) {}
   }
 }

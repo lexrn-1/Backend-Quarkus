@@ -7,7 +7,7 @@ No se ha accedido a un VPS ni publicado imágenes. Los nombres siguientes son il
 3. Crear archivos administrativos externos al repo y configurar `API_FIREBASE_CREDENTIALS_FILE` y `REALTIME_FIREBASE_CREDENTIALS_FILE` como rutas absolutas del VPS. Montajes de solo lectura; permitir lectura a UID 10001. No incluir secretos en variables del frontend, imágenes ni capturas.
 4. Configurar dominios Dokploy: `api.ejemplo.com` → backend-api:8080; `rt.ejemplo.com` → backend-realtime:9092; `rt-api.ejemplo.com` → backend-realtime:8080. Adjuntar la red externa del proxy. Compose no publica puertos al host.
 5. Activar certificados HTTPS. Probar polling y Upgrade WebSocket en `/socket.io/`, con Origin Angular autorizado e ID token Firebase real. El modo técnico `proof:*` queda desactivado en producción.
-6. Comprobar readiness, demo Firestore y Swagger. Los Dockerfile incluyen curl, usuario no root y healthcheck de readiness. Medir CPU/RAM antes de fijar límites; mantener una réplica realtime hasta coordinar presencia/broadcasts.
+6. Comprobar readiness, demo Firestore y Swagger. Los Dockerfile incluyen curl, usuario no root y healthcheck de liveness sin acceso a Firebase. Readiness comprueba Firestore con caché de 60 s; ver [auditoría de cuota](consumo-firebase.md). Medir CPU/RAM antes de fijar límites; mantener una réplica realtime hasta coordinar presencia/broadcasts.
 
 La CI aún no se ha ejecutado en GitHub. La sintaxis de Compose puede verificarse sin daemon con `docker compose --profile emulators config --quiet`; el archivo de producción requiere sus variables definidas para validarse.
 

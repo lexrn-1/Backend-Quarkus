@@ -1,0 +1,35 @@
+Auditoría y corrección de consumo — 19-12-2026, America/Bogota
+
+Alcance: backend-api, backend-realtime y frontln; cambios locales sin publicación.
+
+PASS ./mvnw -B -ntp verify: API 23 + realtime 9 = 32 pruebas.
+  - Simulación de 24 horas de cola vacía: menos de 310 consultas por worker,
+    incluyendo calentamiento, frente a 86.400/43.200 consultas del código anterior.
+  - Un trabajo confirmado despierta el worker incluso si llega mientras se completa
+    una consulta vacía. Los trabajos que avanzan conservan su ritmo de ejecución.
+  - Healthchecks repetidos comparten una lectura por minuto en ambos servicios.
+  - Un fallo de readiness se recupera al volver a comprobar tras cinco segundos.
+PASS npm run test:ci: 127 pruebas Angular.
+  - Salir desconecta el socket; salir de otra sala no cierra la sala actual.
+  - Carga inicial de historial no dispara una segunda consulta inmediata.
+  - Snapshot/reconexión mantienen recuperación por cursor y fusión de mensajes.
+PASS npm run build y npm run build:integration.
+PASS emulators:exec + node check.mjs: suite completa de integración.
+  Conserva autorización, revocación, perfil, edición, bajas y salas/chat.
+  Incluye recuperación de trabajos tras reiniciar API, >200 mensajes y limpieza
+  de datos asociados. Producción rechaza variables de emuladores.
+PASS Playwright chat-audio.spec.ts: 2 passed (18.9s).
+  Historial por socket, chat, audio tardío por RTP, mute/unmute, reconexión y
+  fallback a polling. Medios ficticios y emuladores en una sola máquina.
+PASS docker compose -f compose.yaml --profile emulators config --quiet.
+PASS Compose Dokploy + overlay gateway con variables de prueba y config --quiet.
+PASS git diff --check en ambos repositorios.
+
+No se consultaron métricas de facturación ni documentos de Firebase real.
+Las cifras de cuota son estimaciones del código/configuración, no una factura.
+No se construyeron/publicaron imágenes ni se desplegó en Dokploy/Vercel.
+Las comprobaciones de seguridad por conexión y por evento siguen activas.
+
+Pendiente: publicar frontend/ambos backends y medir la gráfica real de lecturas,
+primero sin conexiones y después con una sala activa y tras abandonarla.
+Informe y configuración: ../consumo-firebase.md.

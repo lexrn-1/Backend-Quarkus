@@ -13,8 +13,13 @@ import java.util.concurrent.*;
 public class RoomDeletionWorker {
   @Inject FirebaseProvider firebase;
   private ScheduledExecutorService worker;
+  @org.eclipse.microprofile.config.inject.ConfigProperty(name="app.jobs.idle-max-seconds", defaultValue="300")
+  long idleMaxSeconds;
+  private IdlePollBudget budget;
+  public void wake() { if (budget != null) budget.wake(); }
 
   void start(@Observes StartupEvent event) {
+    budget = new IdlePollBudget(idleMaxSeconds);
     worker =
         Executors.newSingleThreadScheduledExecutor(
             r -> {
@@ -37,15 +42,19 @@ public class RoomDeletionWorker {
   }
 
   private void run() {
+    var ticket = budget.begin(System.nanoTime());
+    if (ticket.isEmpty()) return;
+    boolean busy = false;
     try {
       var db = firebase.firestore();
-      for (var job :
+      var jobs =
           db.collection("roomDeletionJobs")
               .whereIn("status", List.of("PENDING", "RUNNING"))
               .limit(20)
               .get()
               .get(5, TimeUnit.SECONDS)
-              .getDocuments()) {
+              .getDocuments();
+      for (var job : jobs) {
         String id = job.getId();
         if (!id.matches("[a-f0-9-]{36}")) continue;
         boolean claimed =
@@ -80,6 +89,7 @@ public class RoomDeletionWorker {
               job.getReference(),
               Map.of("status", "DONE", "updatedAt", FieldValue.serverTimestamp()));
           batch.commit().get(10, TimeUnit.SECONDS);
+          busy = true;
         } catch (Exception failure) {
           job.getReference().update("status", "PENDING").get(5, TimeUnit.SECONDS);
         }
@@ -88,7 +98,7 @@ public class RoomDeletionWorker {
       if (failure instanceof InterruptedException)
         Thread.currentThread()
             .interrupt(); /* Missing credentials/dependency: next bounded cycle retries; readiness reports the failure. */
-    }
+    } finally { budget.completed(ticket.getAsLong(), busy, System.nanoTime()); }
   }
 
   private void erase(CollectionReference col) throws Exception {

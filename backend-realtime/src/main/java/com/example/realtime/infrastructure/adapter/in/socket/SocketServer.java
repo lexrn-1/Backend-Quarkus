@@ -83,7 +83,14 @@ public class SocketServer {
                       || value.isBlank()) return denied();
                   client.set("proofSession", value);
                 }
-                client.set("identity", identity);
+                var watch=tokens.watch(identity);
+                synchronized (client) {
+                  if (Boolean.TRUE.equals(client.get("identityClosed"))) { watch.close(); return denied(); }
+                  var previous=(AutoCloseable)client.get("identityWatch");
+                  if (previous!=null) previous.close();
+                  client.set("identityWatch", watch);
+                  client.set("identity", identity);
+                }
                 return AuthTokenResult.AuthTokenResultSuccess;
               } catch (Exception e) {
                 return denied();

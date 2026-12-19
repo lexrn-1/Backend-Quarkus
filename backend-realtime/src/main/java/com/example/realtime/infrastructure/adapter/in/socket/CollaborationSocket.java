@@ -16,7 +16,6 @@ public class CollaborationSocket {
   private SocketIOServer server;
   private ScheduledExecutorService checks;
   private final Map<String, long[]> buckets = new ConcurrentHashMap<>();
-  private final Map<String, RecentSessionCheck> sessions = new ConcurrentHashMap<>();
   private static final org.jboss.logging.Logger LOG = org.jboss.logging.Logger.getLogger(CollaborationSocket.class);
 
   public void bind(SocketIOServer server) {
@@ -27,9 +26,13 @@ public class CollaborationSocket {
           event, Map.class, (client, data, ack) -> handle(event, client, data, ack));
     server.addDisconnectListener(
         client -> {
+          synchronized (client) {
+            client.set("identityClosed",true);
+            AutoCloseable watch=client.get("identityWatch");
+            if (watch!=null) try { watch.close(); } catch (Exception ignored) {}
+          }
           collaboration.leave(client.getSessionId().toString());
           buckets.remove(client.getSessionId().toString());
-          sessions.remove(client.getSessionId().toString());
         });
     checks =
         Executors.newSingleThreadScheduledExecutor(
@@ -48,7 +51,6 @@ public class CollaborationSocket {
               if (!tokens.active(identity)) throw new SecurityException();
               collaboration.validate(client.getSessionId().toString(), identity.uid());
             } catch (Exception e) {
-              sessions.remove(client.getSessionId().toString());
               client.sendEvent("session:expired", Map.of("code", "UNAUTHORIZED"));
               collaboration.leave(client.getSessionId().toString());
               client.disconnect();
@@ -61,13 +63,13 @@ public class CollaborationSocket {
   }
 
   @SuppressWarnings("unchecked")
-  private void handle(String event, SocketIOClient client, Map data, AckRequest ack) {
+  void handle(String event, SocketIOClient client, Map data, AckRequest ack) {
     try {
+      if (Boolean.TRUE.equals(client.get("identityClosed"))) return;
       TokenVerifier.Identity identity = client.get("identity");
       String connection = client.getSessionId().toString();
-      boolean burst = event.equals("rtc:signal") || event.equals("media:update");
-      if (!sessions.computeIfAbsent(connection, key -> new RecentSessionCheck())
-          .active(identity, System.currentTimeMillis(), burst, () -> tokens.active(identity))) {
+      // Snapshot-backed checks are local; never hide revocation updates behind a time cache.
+      if (!tokens.active(identity)) {
         client.disconnect();
         throw new CollaborationProblem("UNAUTHORIZED", "Sesión inválida");
       }
@@ -144,6 +146,11 @@ public class CollaborationSocket {
             }
             default -> throw new CollaborationProblem("INVALID_EVENT", "Evento no permitido");
           };
+      // Disconnect can race with an admitted event running on a worker.
+      if (Boolean.TRUE.equals(client.get("identityClosed"))) {
+        collaboration.leave(connection);
+        return;
+      }
       ack.sendAckData(Map.of("ok", true, "data", result));
     } catch (CollaborationProblem e) {
       ack.sendAckData(
@@ -179,6 +186,5 @@ public class CollaborationSocket {
     if (checks != null) checks.shutdownNow();
     collaboration.close();
     buckets.clear();
-    sessions.clear();
   }
 }

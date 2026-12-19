@@ -1,5 +1,9 @@
 # Identidad — Sprint 1 (US-01, US-02 y US-03)
 
+Actualización realtime 19-12-2026: las conexiones Socket.IO retienen [listeners compartidos de autorización](autorizacion-realtime.md). El ciclo de seguridad consulta snapshots locales y metadata Auth compartida por uid; no vuelve a leer perfil/revocación/membresía cada cinco segundos. REST y transacciones de mensajes conservan sus comprobaciones frescas.
+
+Avatar Google: al completar un registro nuevo, el frontend preselecciona la foto de Firebase User.photoURL y envía su URL HTTPS en avatar. Se conserva el contrato ProfileDraft existente y la posibilidad de elegir un avatar predefinido. El componente compartido muestra la imagen, con iniciales como respaldo si falta o falla la carga. Los avatares ya guardados no se reemplazan automáticamente en accesos posteriores.
+
 El backend integra Firebase Authentication y Firestore. El cliente crea/inicia sesiones con Firebase; Quarkus verifica su ID token con Firebase Admin y comprueba revocación, cuenta habilitada y estado del perfil. No hay endpoints propios de contraseñas ni otro emisor JWT.
 
 ## Flujo manual US-01
@@ -48,7 +52,7 @@ El backend no descarga la imagen del avatar ni ofrece almacenamiento de imágene
 
 La finalización ejecuta una transacción Firestore que lee perfil y reserva antes de escribir `users/{uid}` y `usernames/{usernameNormalized}`. Bajo concurrencia solo un uid gana. Un reintento idéntico del ganador devuelve el mismo perfil; uno distinto no modifica un perfil ya completado. No hay reservas previas fuera de esa transacción.
 
-Auth y Firestore no tienen transacción global. Si Auth se creó y Firestore falla o el username está ocupado, la cuenta sigue autenticable y `GET /session` reconoce el estado pendiente. Reintentar después con el mismo uid. La política inicial conserva cuentas pendientes para recuperación, sin borrado automático. Cualquier limpieza administrativa debe hacerse de forma explícita tras revisar la cuenta; no hay tarea destructiva programada en esta entrega.
+Auth y Firestore no tienen transacción global. Si Auth se creó y Firestore falla o el username está ocupado, la cuenta sigue autenticable y `GET /session` reconoce el estado pendiente. Reintentar después con el mismo uid. La política conserva cuentas pendientes para recuperación, sin borrar registros incompletos automáticamente. El worker de US-05 solo procesa bajas confirmadas explícitamente, no elimina cuentas por antigüedad.
 
 Un timeout de la transacción puede dejar resultado desconocido: volver a consultar sesión y reintentar con el mismo formulario. No intentar compensar eliminando la cuenta Auth ni liberando usernames a ciegas.
 
@@ -90,6 +94,6 @@ finally { await signOut(auth); }
 
 Activar Email/Password y Google en Firebase Console, registrar dominios autorizados y decidir la política de contraseña. La cuenta administrativa backend no reemplaza esos ajustes. No se modificó la configuración remota ni se crearon usuarios reales en esta entrega; las pruebas son con emuladores.
 
-`revokedTokens/{sha256}` solo guarda expiresAt, sin token original. API y realtime consultan su existencia antes de permitir acceso. Realtime comprueba también cuenta habilitada y revocación Firebase antes de cada evento técnico. Configurar TTL Firestore sobre expiresAt para limpieza automática si se desea; no se ha desplegado esa política y no es requisito para rechazar tokens. El borrado de cuentas/perfiles y la edición pertenecen a Sprint 2.
+`revokedTokens/{sha256}` solo guarda expiresAt, sin token original. API y realtime consultan su existencia antes de permitir acceso. Realtime comprueba también cuenta habilitada y revocación Firebase antes de cada evento técnico. Configurar TTL Firestore sobre expiresAt para limpieza automática si se desea; no se ha desplegado esa política y no es requisito para rechazar tokens. La edición, el correo verificado y el borrado de cuentas/perfiles se implementan en [US-04/05](perfil-cuenta.md).
 
 Referencias: [verificar tokens](https://firebase.google.com/docs/auth/admin/verify-id-tokens), [sesiones Firebase](https://firebase.google.com/docs/auth/admin/manage-sessions), [transacciones](https://firebase.google.com/docs/firestore/manage-data/transactions), [emulador Auth](https://firebase.google.com/docs/emulator-suite/connect_auth).

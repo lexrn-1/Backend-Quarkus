@@ -1,0 +1,44 @@
+Autorización realtime compartida — 19-12-2026, America/Bogota
+
+PASS ./mvnw -B -ntp verify: API 23 + realtime 13 en la verificación del agregado.
+PASS ./mvnw -B -ntp -pl backend-realtime verify tras completar la protección
+  y las pruebas de desconexiones concurrentes: realtime 15; BUILD SUCCESS.
+  Cobertura final de los módulos: API 23 + realtime 15 = 38 casos aprobados.
+
+Pruebas de nueva funcionalidad:
+- 720 ciclos simulados de comprobación con varias referencias leen estado local
+  sin reabrir fuentes de suscripción. Se comparte el perfil entre consumidores.
+- Cambios de estado se reflejan en todas las referencias; la última cancela el listener.
+- Error terminal, fallo de registro, shutdown y callbacks tardíos no reutilizan
+  un estado autorizado de una generación anterior.
+- Estado administrativo Auth compartido cinco segundos; revocación distingue
+  autenticaciones anteriores/nuevas y un fallo no reutiliza un éxito previo.
+- Admisión de seis conexiones y rechazo de la séptima liberan sus watches.
+- 720 validaciones/señales/media no repiten access() después de admitir la sala.
+- Paquetes de una conexión cerrada se ignoran; si la desconexión ocurre durante
+  una admisión, se libera la presencia y no se confirma una entrada abandonada.
+
+PASS integración completa check.mjs con Auth/Firestore emulados, proyecto demo-app-meet.
+  La extensión live-authorization.mjs verifica, sin enviar otro evento tras el cambio:
+  - Cerrar una conexión conserva otra del mismo uid/token.
+  - Retirada de membresía y logout/revokedTokens desconectan una sesión inactiva.
+  - Perfil DELETION_PENDING, Auth deshabilitado/borrado y revocación administrativa
+    invalidan conexiones ya abiertas.
+  - Expiración del ID token se comprueba localmente y desconecta la sesión.
+  Conserva identidad, reglas, CORS, aislamiento, historial, persistencia/idempotencia,
+  borrados recuperables, dependencia caída y cierre limpio de los procesos.
+
+PASS Playwright chat-audio.spec.ts, ejecución final: 2 passed (17.0s).
+  Historial/socket; chat entre navegadores; audio tardío por RTP; mute/unmute;
+  reconexión y fallback a polling. Medios ficticios y emuladores, una sola máquina.
+PASS git diff --check.
+
+No se cambió el frontend en esta corrección ni se abrieron reglas Firestore.
+No se ejecutaron pruebas sobre usuarios reales ni se publicaron imágenes/Dokploy.
+Las simulaciones prueban el patrón de llamadas, no miden la factura de Firebase.
+Quedan lecturas iniciales/cambios/reconexiones, chat, historial y demás operaciones.
+Firebase Auth conserva consultas administrativas compartidas por uid; son otra API,
+no las cinco lecturas Firestore que antes se repetían cada cinco segundos.
+La propagación de snapshots depende del SDK/red; no se garantiza instantaneidad.
+
+Guía de operación, costes y límites: ../autorizacion-realtime.md.

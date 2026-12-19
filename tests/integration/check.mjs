@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { io } from 'socket.io-client';
 import { runCollaborationChecks } from './collaboration.mjs';
 import { runAccountChecks } from './accounts.mjs';
+import { runLiveAuthorizationChecks } from './live-authorization.mjs';
 import { runIdentityChecks, runRecoveryChecks, runAccountSecurityChecks, runEmailPolicyChecks } from './identity.mjs';
 import { createConnection } from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -151,6 +152,7 @@ try {
   console.log('PASS Socket.IO: auth, rechazo sin token/inválido/origen, polling, websocket, ack, aislamiento y reconexión');
   await runCollaborationChecks({api:`http://127.0.0.1:${apiPort}/api/v1`,realtime:`http://127.0.0.1:${rtPort}/api/v1`,auth,socketPort,firestore,restartApi:async beforeStart=>{await stop(runningApi);await beforeStart();runningApi=launch('backend-api',apiPort);await waitFor(`http://127.0.0.1:${apiPort}/q/health/ready`);}});
   await runAccountChecks({api:`http://127.0.0.1:${apiPort}/api/v1`,auth,firestore,restartApi:async beforeStart=>{await stop(runningApi);await beforeStart();runningApi=launch('backend-api',apiPort);await waitFor(`http://127.0.0.1:${apiPort}/q/health/ready`);}});
+  await runLiveAuthorizationChecks({api:`http://127.0.0.1:${apiPort}/api/v1`,auth,firestore,socketPort});
   const loggedOut=await fetch(`http://127.0.0.1:${apiPort}/api/v1/session/logout`,{method:'POST',headers:{Authorization:`Bearer ${goodToken}`}});
   assert.equal(loggedOut.status,204);
   const kicked=once(a,'disconnect',{signal:AbortSignal.timeout(8000)});

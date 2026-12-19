@@ -25,10 +25,11 @@ La configuración rechaza emuladores fuera de local/test. No trasladar las varia
 | revokedTokens/{sha256} | Implementado: API escribe expiresAt; ambos servicios consultan; nunca token original |
 | rooms/{roomId} | API: propietario, nombre y estado |
 | rooms/{roomId}/members/{uid} | API escribe membresías; realtime consulta |
-| rooms/{roomId}/messages/{messageId} | Realtime escribe; API podrá borrar por privacidad |
-| deletionJobs/{uid} | API: limpieza recuperable |
+| rooms/{roomId}/messages/{messageId} | Realtime escribe; API borra por privacidad según US-05 |
+| roomDeletionJobs/{roomId} | API: limpieza recuperable de sala |
+| accountDeletionJobs/{uid} | API: baja confirmada, cursor y lease; se borra al completar limpieza/Auth |
 
-Consultas implementadas: salas por ownerUid/status/createdAt e ID, membresías por uid/joinedAt y ruta, mensajes por createdAt e ID. El archivo versionado contiene los índices compuestos necesarios; verificar su estado en Firebase antes de dar por publicado el listado. Las subcolecciones no se borran automáticamente al eliminar una sala. La normalización de usernames está definida en la guía de identidad. La política de borrado y los límites de salas se cerrarán antes de sus historias.
+Consultas implementadas: salas por ownerUid/status/createdAt e ID, membresías por uid/joinedAt y ruta, mensajes por createdAt e ID. El archivo versionado contiene los índices compuestos necesarios; verificar su estado en Firebase antes de dar por publicado el listado. Las subcolecciones no se borran automáticamente al eliminar una sala. La normalización de usernames está definida en la guía de identidad. La política de baja y eliminación está en [perfil/cuenta](perfil-cuenta.md); el límite actual de presencia es de seis conexiones por sala.
 
 ## Conexión local al proyecto real
 
